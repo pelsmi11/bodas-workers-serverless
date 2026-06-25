@@ -1,0 +1,8 @@
+{
+  "Records": [
+    {
+      "messageId": "12345-abcde",
+      "body": "{\"version\":\"0\",\"id\":\"77777777-1111-2222-3333-444444444444\",\"detail-type\":\"Object Created\",\"source\":\"aws.s3\",\"account\":\"872511901456\",\"time\":\"2026-05-24T22:00:00Z\",\"region\":\"us-east-1\",\"resources\":[\"arn:aws:s3:::bodas-fotos-storage-872511901456\"],\"detail\":{\"version\":\"0\",\"bucket\":{\"name\":\"bodas-fotos-storage-872511901456\"},\"object\":{\"key\":\"uploads/TU_TOKEN_EVENTO/550e8400-e29b-41d4-a716-446655440000/testeo_536cd2f9.jpg\",\"size\":1048576,\"etag\":\"fb58523505103e49a1d33230b203a39e\",\"sequencer\":\"0055AED6DCD789A123\"},\"request-id\":\"NJEWSFEW12345678\",\"requester\":\"872511901456\",\"reason\":\"PutObject\"}}"
+    }
+  ]
+}

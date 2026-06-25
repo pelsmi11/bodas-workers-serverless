@@ -1,0 +1,53 @@
+{
+  "name": "bodas-workers-serverless",
+  "version": "1.0.0",
+  "description": "Worker Lambda para moderación de fotos de bodas con AWS Rekognition",
+  "main": "dist/app.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && esbuild src/app.ts --bundle --platform=node --target=node20 --outfile=dist/app.js --format=cjs --external:@aws-sdk/*",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test": "jest",
+    "watch": "tsc -p tsconfig.build.json --watch",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+    "deploy:dev": "sam deploy --config-env dev --profile bodas-dev --no-confirm-changeset",
+    "deploy:prod": "sam deploy --config-env prod --profile bodas-dev --no-confirm-changeset"
+  },
+  "dependencies": {
+    "@aws-sdk/client-rekognition": "^3.0.0",
+    "@aws-sdk/client-secrets-manager": "^3.0.0",
+    "axios": "^1.16.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/aws-lambda": "^8.10.147",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^20.0.0",
+    "esbuild": "^0.25.0",
+    "eslint": "^10.4.0",
+    "globals": "^17.6.0",
+    "jest": "^29.0.0",
+    "ts-jest": "^29.4.11",
+    "typescript": "^5.0.0",
+    "typescript-eslint": "^8.59.4"
+  },
+  "jest": {
+    "transform": {
+      "^.+\\.tsx?$": [
+        "ts-jest",
+        {
+          "tsconfig": "tsconfig.test.json"
+        }
+      ]
+    },
+    "moduleNameMapper": {
+      "^(\\.{1,2}/.*)\\.js$": "$1"
+    },
+    "testEnvironment": "node"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

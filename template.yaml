@@ -1,0 +1,86 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Worker Asincrono para moderacion de fotos de bodas con IA
+
+Parameters:
+  PhotosBucketName:
+    Type: String
+    Description: El nombre de tu bucket de fotos creado en CDK
+  WebhookSecretName:
+    Type: String
+    Description: El nombre de tu secreto (ej. bodas/backend/moderation-webhook)
+  WebhookUrl:
+    Type: String
+    Description: La URL de Spring Boot (cambiará según el ambiente)
+
+Resources:
+  # 1. La Cola de Errores (Dead Letter Queue)
+  ModerationDLQ:
+    Type: AWS::SQS::Queue
+
+  # 2. La Cola Principal (Amortigua los picos de trafico)
+  ModerationQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ModerationDLQ.Arn
+        maxReceiveCount: 3 # Si falla 3 veces, va a la DLQ
+
+  # 3. Permiso para que EventBridge escriba en la Cola Principal
+  ModerationQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref ModerationQueue
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt ModerationQueue.Arn
+
+  # 4. La Regla de EventBridge (Atrapa el evento de S3 y lo mete a SQS)
+  S3ToSQSRule:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source:
+          - aws.s3
+        detail-type:
+          - "Object Created"
+        detail:
+          bucket:
+            name:
+              - !Ref PhotosBucketName
+      Targets:
+        - Arn: !GetAtt ModerationQueue.Arn
+          Id: "ModerationQueueTarget"
+
+  # 5. El Worker (Funcion Lambda en Node.js)
+  ModerationWorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./dist
+      Handler: app.handler
+      Runtime: nodejs20.x
+      Timeout: 15
+      Environment:
+        Variables:
+          WEBHOOK_URL: !Ref WebhookUrl
+          SECRET_NAME: !Ref WebhookSecretName
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref PhotosBucketName
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn: !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${WebhookSecretName}*"
+        - Statement:
+            - Effect: Allow
+              Action: rekognition:DetectModerationLabels
+              Resource: "*"
+      Events:
+        SQSTrigger:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt ModerationQueue.Arn
+            BatchSize: 5
