@@ -1,4 +1,4 @@
-import { SecretsProvider } from "./providers/SecretsProvider.js";
+import { ParameterStoreProvider } from "./providers/ParameterStoreProvider.js";
 import { ImageModerator } from "./services/ImageModerator.js";
 import { WebhookNotifier } from "./services/WebhookNotifier.js";
 import { ModerationWorker } from "./orchestrator/ModerationWorker.js";
@@ -16,7 +16,7 @@ export interface Dependencies {
 }
 
 export function createHandler(deps?: Partial<Dependencies>): SQSHandler {
-  const configProvider = deps?.configProvider ?? new SecretsProvider();
+  const configProvider = deps?.configProvider ?? new ParameterStoreProvider();
   const moderationService = deps?.moderationService ?? new ImageModerator();
   const notificationService =
     deps?.notificationService ?? new WebhookNotifier(configProvider);

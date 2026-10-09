@@ -1,6 +1,6 @@
 import axios from "axios";
 import { WebhookNotifier } from "../services/WebhookNotifier.js";
-import { SecretsProvider } from "../providers/SecretsProvider.js";
+import { ParameterStoreProvider } from "../providers/ParameterStoreProvider.js";
 
 const WEBHOOK_URL_BAK = process.env.WEBHOOK_URL;
 const WEBHOOK_SECRET = "test-webhook-secret";
@@ -15,9 +15,9 @@ afterEach(() => {
 });
 
 function createNotifier() {
-  const configProvider = new SecretsProvider({
+  const configProvider = new ParameterStoreProvider({
     send: jest.fn().mockResolvedValue({
-      SecretString: JSON.stringify({ webhookSecret: WEBHOOK_SECRET }),
+      Parameter: { Value: WEBHOOK_SECRET },
     }),
   } as never);
   return new WebhookNotifier(configProvider);

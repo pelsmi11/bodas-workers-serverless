@@ -1,4 +1,4 @@
-AWSTemplateFormatVersion: '2010-09-09'
+﻿AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: Worker Asincrono para moderacion de fotos de bodas con IA
 
@@ -6,12 +6,12 @@ Parameters:
   PhotosBucketName:
     Type: String
     Description: El nombre de tu bucket de fotos creado en CDK
-  WebhookSecretName:
+  WebhookParameterName:
     Type: String
-    Description: El nombre de tu secreto (ej. bodas/backend/moderation-webhook)
+    Description: SSM Parameter Store SecureString name holding the webhook secret (e.g. /bodas/backend/moderation-webhook)
   WebhookUrl:
     Type: String
-    Description: La URL de Spring Boot (cambiará según el ambiente)
+    Description: La URL de Spring Boot (cambiarÃ¡ segÃºn el ambiente)
 
 Resources:
   # 1. La Cola de Errores (Dead Letter Queue)
@@ -63,17 +63,20 @@ Resources:
     Properties:
       CodeUri: ./dist
       Handler: app.handler
-      Runtime: nodejs20.x
+      Runtime: nodejs24.x
       Timeout: 15
       Environment:
         Variables:
           WEBHOOK_URL: !Ref WebhookUrl
-          SECRET_NAME: !Ref WebhookSecretName
+          PARAMETER_NAME: !Ref WebhookParameterName
       Policies:
         - S3ReadPolicy:
             BucketName: !Ref PhotosBucketName
-        - AWSSecretsManagerGetSecretValuePolicy:
-            SecretArn: !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${WebhookSecretName}*"
+        # Encrypted with the AWS-managed aws/ssm key: no kms:Decrypt grant needed.
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${WebhookParameterName}"
         - Statement:
             - Effect: Allow
               Action: rekognition:DetectModerationLabels
