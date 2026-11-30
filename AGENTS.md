@@ -22,7 +22,9 @@ Single AWS Lambda worker (`src/app.ts`) for async wedding photo moderation. Rece
 - **Entrypoint**: `src/app.ts` → compiled to ESM (tsconfig `module: Node16`)
 - **Event shape**: SQS → EventBridge → S3 (nested payload at `record.body.detail.bucket.name` / `record.body.detail.object.key`)
 - **BatchSize**: 5 (SAM template `ModerationWorkerFunction.Events.SQSTrigger.BatchSize`)
-- **Secrets**: `SECRET_NAME` env var dynamically injected. Expects `{ webhookSecret: "..." }` JSON or plain text; cached in-memory per container to reduce AWS API calls.
+- **Secrets**: `PARAMETER_NAME` env var (SAM param `WebhookParameterName`, e.g. `/bodas/backend/moderation-webhook`). `src/providers/ParameterStoreProvider.ts` reads the SSM SecureString with `WithDecryption: true` (plain-text value, trimmed); cached in-memory per container. IAM: `ssm:GetParameter` on that parameter ARN only — no `kms:Decrypt` needed (AWS-managed `aws/ssm` key).
+- **Runtime**: `nodejs24.x` (`nodejs20.x` can no longer be created/updated since 2026-06/07).
+- **Stale build trap**: `sam local invoke` / `sam deploy` prefer `.aws-sam/build/` when it exists. Delete it (or pass `-t template.yaml`) after changing code, otherwise the old bundle runs.
 - **Webhook Contract**: `POST` to `WEBHOOK_URL`. 
   - **Headers**: `Content-Type: application/json` and `X-Webhook-Secret: <secret_value>`
   - **Body**: `{ s3Key: string, isApproved: boolean, reason: string }`
@@ -33,7 +35,7 @@ This project **does not use `.env` files**. Environment variables and AWS SSM Pa
 - **SECURITY WARNING**: `samconfig.toml` contains production URLs and bucket names. It MUST remain in `.gitignore`.
 - **Profiles**:
   - `dev`: Injects local/dev parameters (e.g., Ngrok URLs).
-  - `prod`: Injects production parameters (e.g., `api.pelsmi.website`).
+  - `prod`: Injects production parameters (e.g., `https://bodas.aws.pelsmi11.website/api/v1/webhooks/moderation`).
 
 ## Deploy
 

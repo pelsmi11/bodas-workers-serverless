@@ -13,12 +13,12 @@
     "test": "jest",
     "watch": "tsc -p tsconfig.build.json --watch",
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
-    "deploy:dev": "sam deploy --config-env dev --profile bodas-dev --no-confirm-changeset",
-    "deploy:prod": "sam deploy --config-env prod --profile bodas-dev --no-confirm-changeset"
+    "deploy:dev": "sam deploy --config-env dev --profile bodas-dev --resolve-s3 --capabilities CAPABILITY_IAM --no-confirm-changeset",
+    "deploy:prod": "sam deploy --config-env prod --profile bodas-dev --resolve-s3 --capabilities CAPABILITY_IAM --no-confirm-changeset"
   },
   "dependencies": {
     "@aws-sdk/client-rekognition": "^3.0.0",
-    "@aws-sdk/client-secrets-manager": "^3.0.0",
+    "@aws-sdk/client-ssm": "^3.1146.0",
     "axios": "^1.16.1"
   },
   "devDependencies": {
