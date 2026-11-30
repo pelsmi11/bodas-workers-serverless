@@ -53,6 +53,10 @@ Resources:
           bucket:
             name:
               - !Ref PhotosBucketName
+          # Only guest uploads: the backend writes thumbnails under "thumbnails/", which must not be moderated.
+          object:
+            key:
+              - prefix: "uploads/"
       Targets:
         - Arn: !GetAtt ModerationQueue.Arn
           Id: "ModerationQueueTarget"
