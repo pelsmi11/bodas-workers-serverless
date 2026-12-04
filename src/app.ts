@@ -12,8 +12,8 @@
  *   2. Llama a Rekognition para detectar contenido inapropiado
  *   3. Notifica al backend (Spring Boot) vía webhook con el resultado
  *
- * Si Rekognition o el webhook fallan, la Lambda lanza un error intencionalmente
- * para que SQS recicle el mensaje y, tras los reintentos, lo mueva a la DLQ.
+ * Si Rekognition o el webhook fallan, la Lambda reporta solo ese mensaje en
+ * batchItemFailures para que SQS lo recicle y, tras los reintentos, lo mueva a la DLQ.
  */
 
 import { createHandler } from "./container.js";

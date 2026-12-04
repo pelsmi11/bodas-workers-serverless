@@ -42,7 +42,34 @@ function sqsEvent(body: unknown): SQSEvent {
   };
 }
 
+async function expectFailed(worker: ModerationWorker, event: SQSEvent, message: string) {
+  const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
+  await expect(worker.process(event)).resolves.toEqual({
+    batchItemFailures: [{ itemIdentifier: "msg-1" }],
+  });
+  expect(consoleError.mock.calls[0][1].message).toContain(message);
+}
+
 describe("ModerationWorker", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("un mensaje fallido no arrastra al resto del lote", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const moderation = mockModerationService();
+    const notification = mockNotificationService();
+    const worker = new ModerationWorker(moderation, notification);
+    const good = (id: string) => ({
+      ...sqsEvent({ detail: { bucket: { name: "b" }, object: { key: `uploads/${id}.jpg` } } }).Records[0],
+      messageId: id,
+    });
+    const bad = { ...sqsEvent("not-json").Records[0], messageId: "bad" };
+
+    await expect(worker.process({ Records: [good("a"), bad, good("c")] })).resolves.toEqual({
+      batchItemFailures: [{ itemIdentifier: "bad" }],
+    });
+    expect(notification.notify).toHaveBeenCalledTimes(2);
+  });
+
   it("procesa un mensaje SQS válido de principio a fin", async () => {
     const moderation = mockModerationService();
     const notification = mockNotificationService();
@@ -68,35 +95,31 @@ describe("ModerationWorker", () => {
     );
   });
 
-  it("lanza error con JSON malformado en el body del SQS", async () => {
+  it("devuelve como fallido un mensaje con JSON malformado en el body del SQS", async () => {
     const moderation = mockModerationService();
     const notification = mockNotificationService();
     const worker = new ModerationWorker(moderation, notification);
 
     const event = sqsEvent("not-json");
 
-    await expect(worker.process(event)).rejects.toThrow(
-      'No se pudo parsear el body del mensaje SQS (messageId=msg-1)',
-    );
+    await expectFailed(worker, event, 'No se pudo parsear el body del mensaje SQS (messageId=msg-1)');
     expect(moderation.moderate).not.toHaveBeenCalled();
     expect(notification.notify).not.toHaveBeenCalled();
   });
 
-  it("lanza error si faltan bucket o key en el evento", async () => {
+  it("devuelve como fallido un mensaje si faltan bucket o key en el evento", async () => {
     const moderation = mockModerationService();
     const notification = mockNotificationService();
     const worker = new ModerationWorker(moderation, notification);
 
     const event = sqsEvent({ detail: {} });
 
-    await expect(worker.process(event)).rejects.toThrow(
-      "Evento de EventBridge malformado",
-    );
+    await expectFailed(worker, event, "Evento de EventBridge malformado");
     expect(moderation.moderate).not.toHaveBeenCalled();
     expect(notification.notify).not.toHaveBeenCalled();
   });
 
-  it("propaga error de moderación", async () => {
+  it("devuelve como fallido un error de moderación", async () => {
     const moderation = mockModerationService();
     moderation.moderate.mockRejectedValue(new Error("Rekognition failure"));
     const notification = mockNotificationService();
@@ -109,11 +132,11 @@ describe("ModerationWorker", () => {
       },
     });
 
-    await expect(worker.process(event)).rejects.toThrow("Rekognition failure");
+    await expectFailed(worker, event, "Rekognition failure");
     expect(notification.notify).not.toHaveBeenCalled();
   });
 
-  it("propaga error de notificación", async () => {
+  it("devuelve como fallido un error de notificación", async () => {
     const moderation = mockModerationService();
     const notification = mockNotificationService();
     notification.notify.mockRejectedValue(new Error("Webhook failure"));
@@ -126,7 +149,7 @@ describe("ModerationWorker", () => {
       },
     });
 
-    await expect(worker.process(event)).rejects.toThrow("Webhook failure");
+    await expectFailed(worker, event, "Webhook failure");
     expect(moderation.moderate).toHaveBeenCalledTimes(1);
     expect(notification.notify).toHaveBeenCalledTimes(1);
   });
