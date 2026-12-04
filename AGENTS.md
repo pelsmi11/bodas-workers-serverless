@@ -68,8 +68,9 @@ sam deploy --config-env prod --profile bodas-dev
 ## Notable quirks
 
 * **No `type: "module"` in package.json** — ESM is configured only through tsconfig and jest flag.
-* **Whole-batch failure**: `Promise.all` rejects all records on any error. `batchItemFailures` is not implemented.
-* **DLQ Routing**: Intentional failure (throwing an Error) on Rekognition or Webhook HTTP 4xx/5xx errors is required. SQS handles retries (`maxReceiveCount: 3`) and automatically routes unprocessable messages to the Dead Letter Queue (`ModerationDLQ`).
+* **Partial batch failure**: the worker returns `batchItemFailures`, so only failed records are retried. It depends on `FunctionResponseTypes: [ReportBatchItemFailures]` in `template.yaml`; never remove one without the other.
+* **Image limits**: Rekognition only reads JPEG/PNG up to 15 MB from S3; the frontend converts and the backend enforces it.
+* **DLQ Routing**: Reporting the record as failed on Rekognition or Webhook HTTP 4xx/5xx errors is required. SQS handles retries (`maxReceiveCount: 10`, ~5 min) and automatically routes unprocessable messages to the Dead Letter Queue (`ModerationDLQ`, 14-day retention, `ModerationDLQAlarm`; set the optional `AlarmEmail` parameter to be notified).
 * **SAM policy delegates S3 bucket name** via `PhotosBucketName` parameter (set in `samconfig.toml` parameter_overrides).
 * **No CI/CD** in this repo.
 * **Lint enforces** `@typescript-eslint/no-unused-vars` with `argsIgnorePattern: "^_"`

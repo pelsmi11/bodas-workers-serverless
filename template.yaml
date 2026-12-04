@@ -12,11 +12,45 @@ Parameters:
   WebhookUrl:
     Type: String
     Description: La URL de Spring Boot (cambiarÃ¡ segÃºn el ambiente)
+  AlarmEmail:
+    Type: String
+    Default: ""
+    Description: Optional email notified when the DLQ has messages (must confirm the SNS subscription)
+
+Conditions:
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, ""]]
 
 Resources:
   # 1. La Cola de Errores (Dead Letter Queue)
   ModerationDLQ:
     Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600 # 14 dias (maximo), para reprocesar cuando vuelva el backend
+
+  ModerationDLQAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Hay fotos sin moderar en la DLQ
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt ModerationDLQ.QueueName
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmEmail, [!Ref ModerationAlarmTopic], !Ref AWS::NoValue]
+
+  ModerationAlarmTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasAlarmEmail
+    Properties:
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref AlarmEmail
 
   # 2. La Cola Principal (Amortigua los picos de trafico)
   ModerationQueue:
@@ -24,7 +58,7 @@ Resources:
     Properties:
       RedrivePolicy:
         deadLetterTargetArn: !GetAtt ModerationDLQ.Arn
-        maxReceiveCount: 3 # Si falla 3 veces, va a la DLQ
+        maxReceiveCount: 10 # 10 intentos x 30 s de visibilidad = ~5 min antes de ir a la DLQ
 
   # 3. Permiso para que EventBridge escriba en la Cola Principal
   ModerationQueuePolicy:
@@ -91,3 +125,5 @@ Resources:
           Properties:
             Queue: !GetAtt ModerationQueue.Arn
             BatchSize: 5
+            FunctionResponseTypes:
+              - ReportBatchItemFailures

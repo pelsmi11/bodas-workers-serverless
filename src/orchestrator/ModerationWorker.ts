@@ -1,4 +1,4 @@
-import { SQSEvent, SQSRecord } from "aws-lambda";
+import { SQSBatchResponse, SQSEvent, SQSRecord } from "aws-lambda";
 import {
   IModerationService,
   INotificationService,
@@ -11,7 +11,7 @@ export class ModerationWorker {
     private notificationService: INotificationService,
   ) {}
 
-  async process(event: SQSEvent): Promise<void> {
+  async process(event: SQSEvent): Promise<SQSBatchResponse> {
     const processingPromises = event.Records.map(async (record: SQSRecord) => {
       let eventBridgeEvent: EventBridgeEvent;
       try {
@@ -48,10 +48,20 @@ export class ModerationWorker {
       console.log(`[INFO] Backend notificado exitosamente para "${key}"`);
     });
 
-    await Promise.all(processingPromises);
+    const results = await Promise.allSettled(processingPromises);
+
+    // Only failed records go back to the queue; needs ReportBatchItemFailures in template.yaml.
+    const batchItemFailures = results.flatMap((result, index) => {
+      if (result.status === "fulfilled") return [];
+      const { messageId } = event.Records[index];
+      console.error(`[ERROR] Falló el mensaje ${messageId}:`, result.reason);
+      return [{ itemIdentifier: messageId }];
+    });
 
     console.log(
-      `[INFO] Lote procesado exitosamente. Total: ${event.Records.length} mensaje(s).`,
+      `[INFO] Lote procesado. Total: ${event.Records.length} mensaje(s), fallidos: ${batchItemFailures.length}.`,
     );
+
+    return { batchItemFailures };
   }
 }
