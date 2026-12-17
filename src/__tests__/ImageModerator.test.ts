@@ -50,6 +50,18 @@ describe("ImageModerator", () => {
       expect(result.reason).toContain("Violence");
     });
 
+    it("rechaza una etiqueta de nivel superior, que llega con ParentName vacío", async () => {
+      const client = mockClient({
+        ModerationLabels: [{ Name: "Explicit Nudity", ParentName: "", Confidence: 91.24 }],
+      });
+      const moderator = new ImageModerator(client);
+
+      const result = await moderator.moderate("bucket", "key.jpg");
+
+      expect(result.isApproved).toBe(false);
+      expect(result.reason).toBe("Rejected by Rekognition: Explicit Nudity (91.2%)");
+    });
+
     it("propaga error del cliente Rekognition", async () => {
       const client = mockClient(new Error("Rekognition timeout"));
       client.send = jest.fn().mockRejectedValue(new Error("Rekognition timeout"));
