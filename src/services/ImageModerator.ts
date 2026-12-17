@@ -49,9 +49,14 @@ export class ImageModerator implements IModerationService {
     };
   }
 
+  /** Top-level labels come with ParentName "" (not undefined), so they are their own category. */
+  private categoryOf(label: ModerationLabel): string | undefined {
+    return label.ParentName || label.Name;
+  }
+
   private filterByPolicy(labels: ModerationLabel[]): ModerationLabel[] {
     return labels.filter((label) => {
-      const category = label.ParentName ?? label.Name;
+      const category = this.categoryOf(label);
       const rule = category ? DEFAULT_POLICY[category] : undefined;
       if (!rule) return false;
       return (label.Confidence ?? 0) >= rule.threshold;
